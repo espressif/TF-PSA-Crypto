@@ -207,7 +207,9 @@ endfunction(tf_psa_crypto_get_name_without_last_ext)
 include(CheckCCompilerFlag)
 
 set(CMAKE_C_EXTENSIONS OFF)
-set(CMAKE_C_STANDARD 99)
+# Espressif: We set C standard in ESP-IDF build system
+# No need to set it here
+# set(CMAKE_C_STANDARD 99)
 
 function(tf_psa_crypto_set_base_compile_options target)
     if(CMAKE_COMPILER_IS_GNU)
@@ -345,11 +347,12 @@ if(CMAKE_BUILD_TYPE STREQUAL "Check" AND TEST_CPP)
     endif()
 endif()
 
-if (NOT EXISTS "${TF_PSA_CRYPTO_FRAMEWORK_DIR}/CMakeLists.txt")
-    message(FATAL_ERROR "${TF_PSA_CRYPTO_FRAMEWORK_DIR}/CMakeLists.txt not found. Run `git submodule update --init` from the source tree to fetch the submodule contents.")
-endif()
+# Espressif: We do not use framework submodule to build TF-PSA-Crypto
+# if (NOT EXISTS "${TF_PSA_CRYPTO_FRAMEWORK_DIR}/CMakeLists.txt")
+#     message(FATAL_ERROR "${TF_PSA_CRYPTO_FRAMEWORK_DIR}/CMakeLists.txt not found. Run `git submodule update --init` from the source tree to fetch the submodule contents.")
+# endif()
 
-add_subdirectory(framework)
+# add_subdirectory(framework)
 add_subdirectory(include)
 add_subdirectory(core)
 add_subdirectory(drivers)

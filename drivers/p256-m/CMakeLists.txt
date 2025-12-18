@@ -9,7 +9,7 @@ if(USE_STATIC_TF_PSA_CRYPTO_LIBRARY AND USE_SHARED_TF_PSA_CRYPTO_LIBRARY)
 endif()
 
 foreach (target IN LISTS target_libraries)
-    add_library(${target} OBJECT
+    add_library(${target} STATIC
         p256-m_driver_entrypoints.c
         p256-m/p256-m.c)
 

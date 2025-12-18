@@ -7,7 +7,9 @@ if(CMAKE_COMPILER_IS_GNUCC)
 endif(CMAKE_COMPILER_IS_GNUCC)
 
 if(CMAKE_COMPILER_IS_CLANG)
-    set(LIBS_C_FLAGS -Wmissing-declarations -Wmissing-prototypes -Wdocumentation -Wno-documentation-deprecated-sync -Wunreachable-code)
+    # Espressif: Removed -Wdocumentation as it creates lots of noise
+    # from FreeRTOS header files
+    set(LIBS_C_FLAGS -Wmissing-declarations -Wmissing-prototypes -Wno-documentation-deprecated-sync -Wunreachable-code)
 endif(CMAKE_COMPILER_IS_CLANG)
 
 if(CMAKE_COMPILER_IS_MSVC)
@@ -42,7 +44,7 @@ if(USE_STATIC_TF_PSA_CRYPTO_LIBRARY AND USE_SHARED_TF_PSA_CRYPTO_LIBRARY)
 endif()
 
 foreach (target IN LISTS target_libraries)
-    add_library(${target} OBJECT ${src_builtin})
+    add_library(${target} STATIC ${src_builtin})
     tf_psa_crypto_set_base_compile_options(${target})
     target_compile_options(${target} PRIVATE ${LIBS_C_FLAGS})
     target_include_directories(${target}

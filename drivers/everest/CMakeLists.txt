@@ -9,7 +9,7 @@ if(USE_STATIC_TF_PSA_CRYPTO_LIBRARY AND USE_SHARED_TF_PSA_CRYPTO_LIBRARY)
 endif()
 
 foreach (target IN LISTS target_libraries)
-    add_library(${target} OBJECT
+    add_library(${target} STATIC
       library/everest.c
       library/x25519.c
       library/Hacl_Curve25519_joined.c)
