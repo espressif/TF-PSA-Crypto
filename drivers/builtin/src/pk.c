@@ -40,6 +40,8 @@
 #include <limits.h>
 #include <stdint.h>
 
+#include "sdkconfig.h"
+#include "mbedtls/platform.h"
 /*
  * Initialise a mbedtls_pk_context
  */
@@ -708,16 +710,22 @@ static psa_status_t export_import_into_psa(mbedtls_svc_key_id_t old_key_id,
                                            const psa_key_attributes_t *attributes,
                                            mbedtls_svc_key_id_t *new_key_id)
 {
-    unsigned char key_buffer[PSA_EXPORT_KEY_PAIR_MAX_SIZE];
+    // unsigned char key_buffer[PSA_EXPORT_KEY_PAIR_MAX_SIZE];
+    unsigned char *key_buffer = mbedtls_calloc(1, PSA_EXPORT_KEY_PAIR_MAX_SIZE);
+    if (key_buffer == NULL) {
+        return PSA_ERROR_INSUFFICIENT_MEMORY;
+    }
     size_t key_length = 0;
     psa_status_t status = psa_export_key(old_key_id,
-                                         key_buffer, sizeof(key_buffer),
+                                         key_buffer, PSA_EXPORT_KEY_PAIR_MAX_SIZE,
                                          &key_length);
     if (status != PSA_SUCCESS) {
+        mbedtls_free(key_buffer);
         return status;
     }
     status = psa_import_key(attributes, key_buffer, key_length, new_key_id);
     mbedtls_platform_zeroize(key_buffer, key_length);
+    mbedtls_free(key_buffer);
     return status;
 }
 
@@ -812,8 +820,9 @@ static int import_public_into_psa(const mbedtls_pk_context *pk,
                                   mbedtls_svc_key_id_t *key_id)
 {
     psa_key_type_t psa_type = psa_get_key_type(attributes);
-    unsigned char key_buffer[PSA_EXPORT_PUBLIC_KEY_MAX_SIZE];
+    // unsigned char key_buffer[PSA_EXPORT_PUBLIC_KEY_MAX_SIZE];
     unsigned char *key_data = NULL;
+    int allocated_key_data = 0;
     size_t key_length = 0;
 
     switch (mbedtls_pk_get_type(pk)) {
@@ -861,13 +870,19 @@ static int import_public_into_psa(const mbedtls_pk_context *pk,
             if (psa_type != PSA_KEY_TYPE_PUBLIC_KEY_OF_KEY_PAIR(old_type)) {
                 return MBEDTLS_ERR_PK_TYPE_MISMATCH;
             }
+            unsigned char *key_buffer = mbedtls_calloc(1, PSA_EXPORT_PUBLIC_KEY_MAX_SIZE);
+            if (key_buffer == NULL) {
+                return MBEDTLS_ERR_PK_ALLOC_FAILED;
+            }
             status = psa_export_public_key(pk->priv_id,
-                                           key_buffer, sizeof(key_buffer),
+                                           key_buffer, PSA_EXPORT_PUBLIC_KEY_MAX_SIZE,
                                            &key_length);
             if (status != PSA_SUCCESS) {
+                mbedtls_free(key_buffer);
                 return PSA_PK_TO_MBEDTLS_ERR(status);
             }
             key_data = key_buffer;
+            allocated_key_data = 1;
             break;
         }
 
@@ -875,9 +890,14 @@ static int import_public_into_psa(const mbedtls_pk_context *pk,
             return MBEDTLS_ERR_PK_BAD_INPUT_DATA;
     }
 
-    return PSA_PK_TO_MBEDTLS_ERR(psa_import_key(attributes,
+    int ret = PSA_PK_TO_MBEDTLS_ERR(psa_import_key(attributes,
                                                 key_data, key_length,
                                                 key_id));
+    if (allocated_key_data) {
+        mbedtls_platform_zeroize(key_data, key_length);
+        mbedtls_free(key_data);
+    }
+    return ret;
 }
 
 int mbedtls_pk_import_into_psa(const mbedtls_pk_context *pk,
@@ -1331,7 +1351,17 @@ int mbedtls_pk_sign_ext(mbedtls_pk_sigalg_t pk_type,
         }
         return PSA_PK_RSA_TO_MBEDTLS_ERR(status);
     }
-
+#if defined(CONFIG_ESP_TLS_USE_DS_PERIPHERAL)
+    if (ctx->pk_info->type == MBEDTLS_PK_RSASSA_PSS) {
+        // mbedtls_rsa_alt_context *rsa_alt = ctx->pk_ctx;
+        mbedtls_rsa_context *rsa = ctx->pk_ctx;
+        if (rsa != NULL) {
+            mbedtls_rsa_set_padding(rsa, MBEDTLS_PK_RSA_PKCS_V21, md_alg);
+            return mbedtls_pk_sign(ctx, md_alg, hash, hash_len,
+                                sig, sig_size, sig_len);
+        }
+    }
+#endif /* MBEDTLS_PK_RSA_ALT_SUPPORT */
     return mbedtls_pk_psa_rsa_sign_ext(PSA_ALG_RSA_PSS(psa_md_alg),
                                        ctx, hash, hash_len,
                                        sig, sig_size, sig_len);
