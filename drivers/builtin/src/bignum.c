@@ -26,6 +26,7 @@
 #if defined(MBEDTLS_BIGNUM_C)
 
 #include "mbedtls/private/bignum.h"
+#include "mbedtls/bignum.h"
 #include "bignum_core.h"
 #include "bignum_internal.h"
 #include "bn_mul.h"
@@ -38,7 +39,7 @@
 
 #include "mbedtls/platform.h"
 
-
+#if !defined(MBEDTLS_BIGNUM_ALT)
 
 /*
  * Conditionally select an MPI sign in constant time.
@@ -1192,6 +1193,8 @@ int mbedtls_mpi_sub_int(mbedtls_mpi *X, const mbedtls_mpi *A, mbedtls_mpi_sint b
     return mbedtls_mpi_sub_mpi(X, A, &B);
 }
 
+#if !defined(MBEDTLS_MPI_MUL_MPI_ALT)
+
 /*
  * Baseline multiplication: X = A * B  (HAC 14.12)
  */
@@ -1287,6 +1290,8 @@ int mbedtls_mpi_mul_int(mbedtls_mpi *X, const mbedtls_mpi *A, mbedtls_mpi_uint b
 cleanup:
     return ret;
 }
+
+#endif /* !MBEDTLS_MPI_MUL_MPI_ALT */
 
 /*
  * Unsigned integer divide - double mbedtls_mpi_uint dividend, u1/u0, and
@@ -1616,6 +1621,8 @@ int mbedtls_mpi_mod_int(mbedtls_mpi_uint *r, const mbedtls_mpi *A, mbedtls_mpi_s
     return 0;
 }
 
+#if !defined(MBEDTLS_MPI_EXP_MOD_ALT) || defined(MBEDTLS_MPI_EXP_MOD_ALT_FALLBACK)
+
 /*
  * Warning! If the parameter E_public has MBEDTLS_MPI_IS_PUBLIC as its value,
  * this function is not constant time with respect to the exponent (parameter E).
@@ -1734,18 +1741,30 @@ cleanup:
     return ret;
 }
 
+#if !defined(MBEDTLS_MPI_EXP_MOD_ALT_FALLBACK)
 int mbedtls_mpi_exp_mod(mbedtls_mpi *X, const mbedtls_mpi *A,
                         const mbedtls_mpi *E, const mbedtls_mpi *N,
                         mbedtls_mpi *prec_RR)
+#else
+int mbedtls_mpi_exp_mod_soft(mbedtls_mpi *X, const mbedtls_mpi *A,
+                             const mbedtls_mpi *E, const mbedtls_mpi *N,
+                             mbedtls_mpi *prec_RR)
+#endif
+
 {
     return mbedtls_mpi_exp_mod_optionally_safe(X, A, E, MBEDTLS_MPI_IS_SECRET, N, prec_RR);
 }
+#endif /* !MBEDTLS_MPI_EXP_MOD_ALT || MBEDTLS_MPI_EXP_MOD_ALT_FALLBACK */
 
 int mbedtls_mpi_exp_mod_unsafe(mbedtls_mpi *X, const mbedtls_mpi *A,
                                const mbedtls_mpi *E, const mbedtls_mpi *N,
                                mbedtls_mpi *prec_RR)
 {
+#if defined(MBEDTLS_MPI_EXP_MOD_ALT)
+    return mbedtls_mpi_exp_mod(X, A, E, N, prec_RR);
+#else
     return mbedtls_mpi_exp_mod_optionally_safe(X, A, E, MBEDTLS_MPI_IS_PUBLIC, N, prec_RR);
+#endif /* MBEDTLS_MPI_EXP_MOD_ALT */
 }
 
 /* Constant-time GCD and/or modinv with odd modulus and A <= N */
@@ -2369,6 +2388,7 @@ cleanup:
 }
 
 #endif /* MBEDTLS_GENPRIME */
+#endif /* MBEDTLS_MPI_EXP_MOD_ALT */
 
 #if defined(MBEDTLS_SELF_TEST)
 
